@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>알바냥 Pro — 근태·급여 관리</title>
+<meta name="description" content="아르바이트·직장인을 위한 스마트 근태·급여 관리 앱">
+<meta name="theme-color" content="#4f7cff">
+
+<!-- PWA -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="알바냥 Pro">
+<link rel="manifest" href="manifest.json">
+
+<!-- 폰트 -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<!-- 스타일시트 -->
+<link rel="stylesheet" href="css/main.css">
+
+<!-- Service Worker -->
+<script>
+if ('serviceWorker' in navigator) {
+  const loc = location.href;
+  const isPreview = loc.includes('claude.ai') || loc.includes('claudeusercontent') || loc.startsWith('blob:') || loc.startsWith('data:');
+  if (!isPreview) {
+    fetch('sw.js', { method: 'HEAD' })
+      .then(r => { if (r.ok) navigator.serviceWorker.register('sw.js').catch(() => {}); })
+      .catch(() => {});
+  }
+}
+</script>
+</head>
+<body>
+
+<!-- ═══════════════════ 헤더 ═══════════════════ -->
+<header id="app-header">
+  <div class="header-logo">알바냥<span>Pro</span></div>
+  <div class="header-spacer"></div>
+  <div id="premium-badge" class="premium-badge free" onclick="showUpgradeModal()">🆓 무료</div>
+  <button class="header-theme-btn" onclick="toggleTheme()" title="테마 전환">🌙</button>
+</header>
+
+<!-- ═══════════════════ 레이아웃 ═══════════════════ -->
+<div id="app-layout">
+
+  <!-- 사이드바 (데스크탑) -->
+  <nav id="sidebar">
+    <div class="sec-label">근태 관리</div>
+    <button class="nav-tab" data-page="attendance" onclick="navigateTo('attendance')">
+      📅 근태 달력
+    </button>
+
+    <div class="sec-label">급여</div>
+    <button class="nav-tab" data-page="salary" onclick="navigateTo('salary')">
+      💵 급여 계산
+    </button>
+
+    <div class="sec-label">분석</div>
+    <button class="nav-tab" data-page="budget" data-premium="budget" onclick="navigateTo('budget')">
+      💰 가계부·잔고
+      <span class="lock-icon">🔒</span>
+    </button>
+
+    <div class="sec-label">기타</div>
+    <button class="nav-tab" data-page="config" onclick="navigateTo('config')">
+      ⚙️ 설정
+    </button>
+
+    <!-- 업그레이드 배너 (무료 사용자용) -->
+    <div id="sidebar-upgrade-banner" style="margin-top:auto;padding:14px 8px;">
+      <div onclick="showUpgradeModal()"
+        style="background:linear-gradient(135deg,rgba(79,124,255,.12),rgba(124,92,255,.12));
+               border:1px solid rgba(79,124,255,.3);border-radius:12px;padding:14px;
+               cursor:pointer;text-align:center;">
+        <div style="font-size:22px;margin-bottom:6px;">👑</div>
+        <div style="font-size:13px;font-weight:800;color:var(--text);margin-bottom:4px;">Pro로 업그레이드</div>
+        <div style="font-size:11px;color:var(--text2);line-height:1.5;">세금 계산·가계부·PDF 출력<br>₩9,900 일회 구매</div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 메인 콘텐츠 -->
+  <main id="main-content">
+
+    <!-- ── 근태 달력 페이지 ── -->
+    <section id="attendance-page" class="page-section">
+      <div class="month-nav">
+        <h2 id="month-title">2024년 1월</h2>
+        <button onclick="prevMonth()">‹</button>
+        <button onclick="nextMonth()">›</button>
+      </div>
+
+      <!-- 통계 카드 -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="lbl">출근일</div>
+          <div class="val" id="stat-work">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">연차</div>
+          <div class="val" id="stat-leave">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">결근</div>
+          <div class="val" id="stat-absent">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">총 근무</div>
+          <div class="val" id="stat-hours">-</div>
+        </div>
+      </div>
+
+      <!-- 달력 -->
+      <div id="calendar-container"></div>
+
+      <!-- 연차 정보 -->
+      <div id="leave-info-container"></div>
+    </section>
+
+    <!-- ── 급여 계산 페이지 ── -->
+    <section id="salary-page" class="page-section" style="display:none">
+      <div id="salary-container"></div>
+    </section>
+
+    <!-- ── 가계부 페이지 ── -->
+    <section id="budget-page" class="page-section" style="display:none">
+      <div class="month-nav" style="margin-bottom:16px;">
+        <h2>💰 가계부 · 잔고 분석</h2>
+      </div>
+      <div id="budget-container"></div>
+    </section>
+
+    <!-- ── 설정 페이지 ── -->
+    <section id="config-page" class="page-section" style="display:none">
+      <div style="font-size:22px;font-weight:800;margin-bottom:20px;">⚙️ 설정</div>
+      <div id="config-container"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ═══════════════════ 모바일 하단 탭바 ═══════════════════ -->
+<nav id="mobile-tabbar">
+  <button class="mobile-tab active" data-page="attendance" onclick="navigateTo('attendance')">
+    <span class="tab-icon">📅</span>
+    근태
+  </button>
+  <button class="mobile-tab" data-page="salary" onclick="navigateTo('salary')">
+    <span class="tab-icon">💵</span>
+    급여
+  </button>
+  <button class="mobile-tab" data-page="budget" onclick="navigateTo('budget')">
+    <span class="tab-icon">💰</span>
+    가계부
+  </button>
+  <button class="mobile-tab" data-page="config" onclick="navigateTo('config')">
+    <span class="tab-icon">⚙️</span>
+    설정
+  </button>
+</nav>
+
+<!-- ═══════════════════ 온보딩 모달 ═══════════════════ -->
+<div id="onboarding-overlay">
+  <div id="onboarding-modal">
+    <div id="ob-progress">
+      <div id="ob-progress-fill" style="width:33%"></div>
+    </div>
+    <div class="ob-slide" id="ob-slide-content">
+      <!-- JS로 채워짐 -->
+    </div>
+    <div id="ob-footer">
+      <div id="ob-dots">
+        <div class="ob-dot active"></div>
+        <div class="ob-dot"></div>
+        <div class="ob-dot"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="ob-skip" onclick="finishOnboarding()">건너뛰기</button>
+        <button id="ob-next" onclick="obNext()">다음 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── JS 모듈 로드 순서 중요 ── -->
+<script src="js/premium.js"></script>
+<script src="js/attendance.js"></script>
+<script src="js/salary.js"></script>
+<script src="js/budget.js"></script>
+<script src="js/backup.js"></script>
+<script src="js/main.js"></script>
+
+<!-- 탭 네비게이션 sync (모바일 탭바 ↔ 사이드바) -->
+<script>
+  // navigateTo 패치: 모바일 탭바도 동기화
+  const _origNavigate = navigateTo;
+  window.navigateTo = function(page) {
+    _origNavigate(page);
+    document.querySelectorAll('.mobile-tab').forEach(el => {
+      el.classList.toggle('active', el.dataset.page === page);
+    });
+  };
+</script>
+</body>
+</html>
